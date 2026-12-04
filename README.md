@@ -90,7 +90,7 @@ foreach ($actions->actions as $action) {
 
 Register event types, subscribe endpoints to them, and send events by type. Wildcards like `order.*` are supported in subscriptions.
 
-> Event types must be turned on for your project first: in the Hookbridge console, go to Projects, edit the project, and tick **Turn on event types**. Until then, event type calls return 404.
+> Event types must be turned on for your project first: in the Hookbridge console, go to Projects, edit the project, and check **Turn on event types**. Until then, event type calls return 404 and sending with an event type returns 400.
 
 ```php
 use HookBridge\Response\EventSubscriptions;
