@@ -121,7 +121,7 @@ class HookBridge
     private const DEFAULT_SEND_URL = 'https://send.hookbridge.io';
     private const DEFAULT_TIMEOUT = 30.0;
     private const DEFAULT_RETRIES = 3;
-    public const VERSION = '3.0.0';
+    public const VERSION = '3.0.1';
     private const USER_AGENT = 'hookbridge-php/' . self::VERSION;
 
     private Client $client;
