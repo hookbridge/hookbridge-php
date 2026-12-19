@@ -10,6 +10,9 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
 use HookBridge\Exception\AuthenticationException;
+use HookBridge\Exception\HookBridgeException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionProperty;
 use HookBridge\HookBridge;
 use HookBridge\Response\CreateSigningKeyResponse;
 use HookBridge\Response\HealthResponse;
@@ -159,6 +162,42 @@ final class StripeSchemeTest extends TestCase
         self::assertArrayNotHasKey('Authorization', $headers);
         self::assertSame('hookbridge-php/' . HookBridge::VERSION, $headers['User-Agent']);
         self::assertSame('tester', $headers['X-Hookbridge-Client']);
+    }
+
+    public function testHealthThroughRealConstructorSendsNoAuthorization(): void
+    {
+        $client = new HookBridge('hb_test_mock_key', retries: 0);
+        $history = [];
+        $stack = HandlerStack::create(new MockHandler([$this->json(['status' => 'healthy', 'service' => 's', 'version' => 'v', 'timestamp' => '2026-01-02T03:04:05Z'])]));
+        $stack->push(Middleware::history($history));
+        $http = (new ReflectionClass($client))->getProperty('publicClient')->getValue($client);
+        $config = new ReflectionProperty(Client::class, 'config');
+        $config->setValue($http, ['handler' => $stack] + $config->getValue($http));
+
+        $client->health();
+
+        $request = $history[0]['request'];
+        self::assertFalse($request->hasHeader('Authorization'));
+        self::assertSame('hookbridge-php/' . HookBridge::VERSION, $request->getHeaderLine('User-Agent'));
+    }
+
+    public static function malformedHealthBodies(): array
+    {
+        return [
+            'empty object' => [[]],
+            'missing timestamp' => [['status' => 'healthy', 'service' => 's', 'version' => 'v']],
+            'bad timestamp' => [['status' => 'healthy', 'service' => 's', 'version' => 'v', 'timestamp' => 'not a date']],
+        ];
+    }
+
+    #[DataProvider('malformedHealthBodies')]
+    public function testHealthMalformedBodyThrowsHookBridgeException(array $body): void
+    {
+        $history = [];
+        $client = $this->makeClient([$this->json($body)], $history, 'publicClient');
+
+        $this->expectException(HookBridgeException::class);
+        $client->health();
     }
 
     public function testHealthNon2xxThrows(): void

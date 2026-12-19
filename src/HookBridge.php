@@ -1287,11 +1287,23 @@ class HookBridge
     {
         $data = $this->requestWithClient($this->publicClient, 'GET', '/health');
 
+        foreach (['status', 'service', 'version', 'timestamp'] as $field) {
+            if (!isset($data[$field]) || !is_string($data[$field])) {
+                throw new HookBridgeException("Invalid health response: missing {$field}");
+            }
+        }
+
+        try {
+            $timestamp = new DateTimeImmutable($data['timestamp']);
+        } catch (\Exception) {
+            throw new HookBridgeException('Invalid health response: bad timestamp');
+        }
+
         return new HealthResponse(
             status: $data['status'],
             service: $data['service'],
             version: $data['version'],
-            timestamp: new DateTimeImmutable($data['timestamp']),
+            timestamp: $timestamp,
         );
     }
 
