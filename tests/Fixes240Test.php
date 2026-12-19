@@ -359,9 +359,9 @@ final class Fixes240Test extends TestCase
     {
         $history = [];
         $key = ['data' => ['id' => 'sk_1', 'signing_secret' => 'sec', 'key_hint' => 'wxyz', 'created_at' => '2026-01-02T03:04:05Z']];
-        $client = $this->makeClient([$this->json($key), $this->json($key), $this->json($key)], $history);
+        $client = $this->makeClient([$this->json($key), $this->json($key)], $history);
 
-        foreach ([$client->createEndpointSigningKey('ep_1'), $client->rotateEndpointSecret('ep_1'), $client->createInboundSigningKey('ib_1')] as $result) {
+        foreach ([$client->createEndpointSigningKey('ep_1'), $client->createInboundSigningKey('ib_1')] as $result) {
             self::assertSame('wxyz', $result->keyHint);
             self::assertSame('2026-01-02', $result->createdAt->format('Y-m-d'));
         }

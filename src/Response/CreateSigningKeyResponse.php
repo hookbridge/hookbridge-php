@@ -7,9 +7,9 @@ namespace HookBridge\Response;
 use DateTimeImmutable;
 
 /**
- * Response from rotating an endpoint secret.
+ * Response from creating a signing key.
  */
-readonly class RotateSecretResponse
+readonly class CreateSigningKeyResponse
 {
     public function __construct(
         public string $id,

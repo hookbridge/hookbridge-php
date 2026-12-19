@@ -42,8 +42,17 @@ $endpoint = $client->createEndpoint(
 
 $details = $client->getEndpoint($endpoint->id);
 $list = $client->listEndpoints(limit: 50);
-$rotated = $client->rotateEndpointSecret($endpoint->id);
+$signingKey = $client->createEndpointSigningKey($endpoint->id); // CreateSigningKeyResponse
 $client->deleteEndpoint($endpoint->id);
+```
+
+## Health Check
+
+`health()` calls the public `GET /health` endpoint. It sends no API key.
+
+```php
+$health = $client->health();
+echo $health->status; // "healthy"
 ```
 
 ## Client Name
@@ -187,4 +196,27 @@ $export = $client->createExport(
 );
 
 $downloadUrl = $client->downloadExport($export->id);
+```
+
+## Stripe Signature Scheme
+
+Inbound and pull endpoints take `hmacSignatureScheme`: `body` (the default, HMAC of the raw request body) or `stripe` (Stripe webhook verification, which needs the `whsec_...` signing secret as `hmacSecret`). It is returned on every inbound and pull endpoint response. Leave it out on update to keep the current value.
+
+```php
+$inbound = $client->createInboundEndpoint(
+    name: 'Stripe',
+    url: 'https://myapp.com/webhooks/inbound',
+    verifyHmac: true,
+    hmacSecret: 'whsec_...',
+    hmacSignatureScheme: 'stripe',
+);
+
+$pull = $client->createPullEndpoint(
+    name: 'Stripe pull',
+    verifyHmac: true,
+    hmacSecret: 'whsec_...',
+    hmacSignatureScheme: 'stripe',
+);
+
+echo $pull->hmacSignatureScheme; // "stripe"
 ```

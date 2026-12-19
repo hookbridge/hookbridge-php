@@ -357,18 +357,18 @@ class IntegrationTest extends TestCase
         $this->assertTrue($found, 'Test endpoint should be in the list');
     }
 
-    public function testRotateEndpointSecret(): void
+    public function testCreateEndpointSigningKey(): void
     {
         // Create a dedicated endpoint for this test
         $endpoint = self::$client->createEndpoint(
-            url: 'https://example.com/webhooks/rotate-test',
-            description: 'Rotate test endpoint'
+            url: 'https://example.com/webhooks/signing-key-test',
+            description: 'Signing key test endpoint'
         );
 
         try {
             $originalSecret = $endpoint->signingSecret;
 
-            $rotated = self::$client->rotateEndpointSecret($endpoint->id);
+            $rotated = self::$client->createEndpointSigningKey($endpoint->id);
 
             $this->assertEquals($endpoint->id, $rotated->id);
             $this->assertNotEmpty($rotated->signingSecret);
