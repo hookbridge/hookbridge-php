@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.1
+
+Same code as 3.0.0. A bad tag made Packagist's 3.0.0 point at the old 2.4.0 code, and Packagist versions cannot be changed. Install 3.0.1 instead of 3.0.0.
+
 ## 3.0.0
 
 ### Breaking changes
