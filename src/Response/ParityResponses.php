@@ -223,6 +223,7 @@ readonly class CreateInboundEndpointResponse
         public ?bool $ephemeral = null,
         public ?DateTimeImmutable $expiresAt = null,
         public ?string $hmacSignatureEncoding = null,
+        public ?string $hmacSignatureScheme = null,
     ) {}
 }
 
@@ -277,6 +278,7 @@ readonly class InboundEndpoint
         public ?bool $ephemeral = null,
         public ?DateTimeImmutable $expiresAt = null,
         public ?string $hmacSignatureEncoding = null,
+        public ?string $hmacSignatureScheme = null,
         public ?string $ingestUrl = null,
     ) {}
 }
@@ -368,6 +370,7 @@ readonly class PullEndpoint
         public ?int $ingestResponseCode = null,
         public ?array $idempotencyHeaderNames = null,
         public ?string $hmacSignatureEncoding = null,
+        public ?string $hmacSignatureScheme = null,
     ) {}
 }
 
@@ -400,6 +403,7 @@ readonly class CreatePullEndpointResponse
         public ?array $idempotencyHeaderNames = null,
         public ?string $secretToken = null,
         public ?string $hmacSignatureEncoding = null,
+        public ?string $hmacSignatureScheme = null,
     ) {}
 }
 

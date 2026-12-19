@@ -40,6 +40,7 @@ use HookBridge\Response\SendTestEventResponse;
 use HookBridge\Response\UpdateEndpointResponse;
 use HookBridge\Response\InboundMessage;
 use HookBridge\Response\ListEndpointsResponse;
+use HookBridge\Response\HealthResponse;
 use HookBridge\Response\LogsResponse;
 use HookBridge\Response\Message;
 use HookBridge\Response\MessageSummary;
@@ -49,7 +50,7 @@ use HookBridge\Response\MessageAction;
 use HookBridge\Response\ReplayAllDryRunResponse;
 use HookBridge\Response\ReplayAllMessagesResponse;
 use HookBridge\Response\ReplayBatchMessagesResponse;
-use HookBridge\Response\RotateSecretResponse;
+use HookBridge\Response\CreateSigningKeyResponse;
 use HookBridge\Response\SigningKey;
 use HookBridge\Response\Subscription;
 use HookBridge\Response\SubscriptionLimits;
@@ -120,11 +121,12 @@ class HookBridge
     private const DEFAULT_SEND_URL = 'https://send.hookbridge.io';
     private const DEFAULT_TIMEOUT = 30.0;
     private const DEFAULT_RETRIES = 3;
-    public const VERSION = '2.4.0';
+    public const VERSION = '3.0.0';
     private const USER_AGENT = 'hookbridge-php/' . self::VERSION;
 
     private Client $client;
     private Client $sendClient;
+    private Client $publicClient;
     private string $baseUrl;
     private string $sendUrl;
     private int $retries;
@@ -178,6 +180,14 @@ class HookBridge
             'base_uri' => $this->sendUrl,
             'timeout' => $timeout,
             'headers' => $commonHeaders,
+        ]);
+
+        $publicHeaders = $commonHeaders;
+        unset($publicHeaders['Authorization']);
+        $this->publicClient = new Client([
+            'base_uri' => $this->baseUrl,
+            'timeout' => $timeout,
+            'headers' => $publicHeaders,
         ]);
     }
 
@@ -1268,6 +1278,23 @@ class HookBridge
         return new DeleteResult(deleted: $data['deleted'] ?? true, id: $data['id'] ?? $endpointId);
     }
 
+    /**
+     * Check that the API is up. Needs no authentication and sends no API key.
+     *
+     * @throws HookBridgeException
+     */
+    public function health(): HealthResponse
+    {
+        $data = $this->requestWithClient($this->publicClient, 'GET', '/health');
+
+        return new HealthResponse(
+            status: $data['status'],
+            service: $data['service'],
+            version: $data['version'],
+            timestamp: new DateTimeImmutable($data['timestamp']),
+        );
+    }
+
     public function pauseEndpoint(string $endpointId): PauseState
     {
         $data = $this->request('POST', "/v1/endpoints/{$endpointId}/pause")['data'];
@@ -1285,23 +1312,20 @@ class HookBridge
     }
 
     /**
-     * Rotate the signing secret for an endpoint.
+     * Create a new signing key for an endpoint.
      *
-     * The old secret is immediately invalidated. Use this if your secret
-     * has been compromised.
+     * @param string $endpointId The endpoint ID to create the signing key for
      *
-     * @param string $endpointId The endpoint ID to rotate the secret for
-     *
-     * @return RotateSecretResponse The new signing_secret (shown only once!)
+     * @return CreateSigningKeyResponse The new signing_secret (shown only once!)
      *
      * @throws HookBridgeException
      */
-    public function createEndpointSigningKey(string $endpointId): RotateSecretResponse
+    public function createEndpointSigningKey(string $endpointId): CreateSigningKeyResponse
     {
         $response = $this->request('POST', "/v1/endpoints/{$endpointId}/signing-keys");
         $data = $response['data'];
 
-        return new RotateSecretResponse(
+        return new CreateSigningKeyResponse(
             id: $data['id'],
             signingSecret: $data['signing_secret'],
             keyHint: $data['key_hint'] ?? null,
@@ -1325,11 +1349,6 @@ class HookBridge
         $this->request('DELETE', "/v1/endpoints/{$endpointId}/signing-keys/{$keyId}");
     }
 
-    public function rotateEndpointSecret(string $endpointId): RotateSecretResponse
-    {
-        return $this->createEndpointSigningKey($endpointId);
-    }
-
     public function createPullEndpoint(
         ?string $name = null,
         ?string $description = null,
@@ -1350,6 +1369,7 @@ class HookBridge
         ?array $idempotencyHeaderNames = null,
         ?int $ingestResponseCode = null,
         ?string $hmacSignatureEncoding = null,
+        ?string $hmacSignatureScheme = null,
     ): CreatePullEndpointResponse {
         $body = array_filter([
             'name' => $name,
@@ -1371,6 +1391,7 @@ class HookBridge
             'idempotency_header_names' => $idempotencyHeaderNames,
             'ingest_response_code' => $ingestResponseCode,
             'hmac_signature_encoding' => $hmacSignatureEncoding,
+            'hmac_signature_scheme' => $hmacSignatureScheme,
         ], static fn($value) => $value !== null);
 
         $data = $this->request('POST', '/v1/pull-endpoints', $body)['data'];
@@ -1403,6 +1424,7 @@ class HookBridge
             idempotencyHeaderNames: $endpoint->idempotencyHeaderNames,
             secretToken: $data['secret_token'] ?? null,
             hmacSignatureEncoding: $endpoint->hmacSignatureEncoding,
+            hmacSignatureScheme: $endpoint->hmacSignatureScheme,
         );
     }
 
@@ -1780,6 +1802,7 @@ class HookBridge
         ?bool $ephemeral = null,
         ?int $ttlMinutes = null,
         ?string $hmacSignatureEncoding = null,
+        ?string $hmacSignatureScheme = null,
     ): InboundEndpointCreatedResponse {
         $body = array_filter([
             'url' => $url,
@@ -1803,6 +1826,7 @@ class HookBridge
             'ephemeral' => $ephemeral,
             'ttl_minutes' => $ttlMinutes,
             'hmac_signature_encoding' => $hmacSignatureEncoding,
+            'hmac_signature_scheme' => $hmacSignatureScheme,
         ], static fn($value) => $value !== null);
 
         $data = $this->request('POST', '/v1/inbound-endpoints', $body)['data'];
@@ -1821,6 +1845,7 @@ class HookBridge
             ephemeral: $data['ephemeral'] ?? null,
             expiresAt: isset($data['expires_at']) ? new DateTimeImmutable($data['expires_at']) : null,
             hmacSignatureEncoding: $data['hmac_signature_encoding'] ?? null,
+            hmacSignatureScheme: $data['hmac_signature_scheme'] ?? null,
         );
     }
 
@@ -1879,6 +1904,7 @@ class HookBridge
             ephemeral: $data['ephemeral'] ?? null,
             expiresAt: isset($data['expires_at']) ? new DateTimeImmutable($data['expires_at']) : null,
             hmacSignatureEncoding: $data['hmac_signature_encoding'] ?? null,
+            hmacSignatureScheme: $data['hmac_signature_scheme'] ?? null,
             ingestUrl: $data['ingest_url'] ?? null,
         );
     }
@@ -1907,11 +1933,11 @@ class HookBridge
         return new PauseState(id: $data['id'], paused: $data['paused']);
     }
 
-    public function createInboundSigningKey(string $endpointId): RotateSecretResponse
+    public function createInboundSigningKey(string $endpointId): CreateSigningKeyResponse
     {
         $response = $this->request('POST', "/v1/inbound-endpoints/{$endpointId}/signing-keys");
         $data = $response['data'];
-        return new RotateSecretResponse(
+        return new CreateSigningKeyResponse(
             id: $data['id'],
             signingSecret: $data['signing_secret'],
             keyHint: $data['key_hint'] ?? null,
@@ -2803,6 +2829,7 @@ class HookBridge
             ingestResponseCode: $data['ingest_response_code'] ?? null,
             idempotencyHeaderNames: $data['idempotency_header_names'] ?? null,
             hmacSignatureEncoding: $data['hmac_signature_encoding'] ?? null,
+            hmacSignatureScheme: $data['hmac_signature_scheme'] ?? null,
         );
     }
 

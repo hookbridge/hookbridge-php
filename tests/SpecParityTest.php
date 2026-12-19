@@ -793,7 +793,7 @@ final class SpecParityTest extends TestCase
             headers: ['X-Test' => '2'],
         );
         $client->deleteEndpoint('ep_550e8400e29b41d4a716446655440000');
-        $rotatedSecret = $client->rotateEndpointSecret('ep_550e8400e29b41d4a716446655440000');
+        $rotatedSecret = $client->createEndpointSigningKey('ep_550e8400e29b41d4a716446655440000');
         $exports = $client->listExports();
         $export = $client->getExport('01935abc-def0-7123-4567-890abcdef077');
         $downloadUrl = $client->downloadExport('01935abc-def0-7123-4567-890abcdef077');
